@@ -2,7 +2,6 @@
 #include <WiFi.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
-#include "esp_camera.h"
 #include "config.h"
 #include "sensors.h"
 
@@ -54,53 +53,6 @@ bool uploadHealthMetrics(const SensorData &d, const String &userUUID) {
     Serial.printf("[Supabase] POST health_metrics → %d\n", code);
     http.end();
     return (code == 201);
-}
-
-// ─── POST food image to your food_model API ───────────────────────────────────
-String uploadFoodImage(camera_fb_t *fb) {
-    if (!fb || WiFi.status() != WL_CONNECTED) return "";
-
-    HTTPClient http;
-    http.begin(FOOD_API_URL);
-    http.setTimeout(30000);   // food model API can be slow (cold start on Render)
-
-    // Multipart form-data — matches what scanner_screen.dart sends
-    String boundary = "WatchBoundary123";
-    String bodyHeader =
-        "--" + boundary + "\r\n"
-        "Content-Disposition: form-data; name=\"file\"; filename=\"food.jpg\"\r\n"
-        "Content-Type: image/jpeg\r\n\r\n";
-    String bodyFooter = "\r\n--" + boundary + "--\r\n";
-
-    int totalLen = bodyHeader.length() + fb->len + bodyFooter.length();
-
-    http.addHeader("Content-Type", "multipart/form-data; boundary=" + boundary);
-    http.addHeader("Content-Length", String(totalLen));
-
-    // Build payload in one buffer (QVGA JPEG is ~15–25 kB, safe without PSRAM)
-    uint8_t *payload = (uint8_t*)malloc(totalLen);
-    if (!payload) {
-        Serial.println("[Food API] malloc failed");
-        http.end();
-        return "";
-    }
-    int pos = 0;
-    memcpy(payload + pos, bodyHeader.c_str(), bodyHeader.length()); pos += bodyHeader.length();
-    memcpy(payload + pos, fb->buf, fb->len);                        pos += fb->len;
-    memcpy(payload + pos, bodyFooter.c_str(), bodyFooter.length());
-
-    int code = http.POST(payload, totalLen);
-    free(payload);
-
-    String result = "";
-    if (code == 200) {
-        result = http.getString();
-        Serial.printf("[Food API] Response: %s\n", result.c_str());
-    } else {
-        Serial.printf("[Food API] Failed: %d\n", code);
-    }
-    http.end();
-    return result;
 }
 
 // ─── Optionally store food scan result in Supabase ────────────────────────────

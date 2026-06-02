@@ -3,8 +3,8 @@
 // ─── Supabase (only non-sensitive constants stay here) ───────────────────────
 // WiFi SSID/password and user UUID are stored in NVS flash after provisioning.
 // See provisioning.h — on first boot the watch creates "Watch-Setup" hotspot.
-#define SUPABASE_URL      "https://your-project.supabase.co"
-#define SUPABASE_ANON_KEY "your-anon-key-here"
+#define SUPABASE_URL      "https://gmdosbaezuykmyuiidhk.supabase.co"
+#define SUPABASE_ANON_KEY "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImdtZG9zYmFlenV5a215dWlpZGhrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxNzg5NjYsImV4cCI6MjA4ODc1NDk2Nn0.w1_wDYwuOSoX3QpaDjryGdV86j2qrNKJrAxMSKLM-a0"
 
 // ─── Food Model API (your deployed server) ───────────────────────────────────
 #define FOOD_API_URL     "https://ai-api-9005.onrender.com/predict"
@@ -13,35 +13,21 @@
 #define I2C_SDA  13
 #define I2C_SCL  15
 
-// ─── Touch sensor ─────────────────────────────────────────────────────────────
-#define TOUCH_PIN        12
-#define SHORT_PRESS_MS   50
-#define LONG_PRESS_MS    1000
+// ─── Push button (INPUT_PULLUP — LOW = pressed, one leg to GPIO4, other to GND)
+#define BTN_PIN              4
+#define BTN_DEBOUNCE_MS     30    // ignore presses shorter than this
+#define BTN_LONG_MS        800    // hold ≥ 800 ms → long press (step reset)
+#define BTN_VERY_LONG_MS  3000    // hold ≥ 3 s   → very long press (camera)
+#define BTN_DOUBLE_GAP_MS  400    // max gap between two short presses for double
+
+// ─── Camera trigger wire (DevKit V1 GPIO16 → ESP32-CAM GPIO13) ───────────────
+#define CAM_TRIGGER_PIN     16    // pull HIGH 500 ms to signal ESP32-CAM
 
 // ─── Status LED ───────────────────────────────────────────────────────────────
 #define LED_PIN          2   // built-in LED on most ESP32 DevKit V1 boards
 
 // ─── Deep sleep ───────────────────────────────────────────────────────────────
 #define SLEEP_DURATION_US  (300ULL * 1000000ULL)  // 5 minutes
-
-// ─── Camera pins (OV3660 / AI-Thinker layout) ────────────────────────────────
-// These are the standard ESP32-CAM pins; OV3660 uses the same DVP bus as OV2640
-#define CAM_PIN_PWDN    32
-#define CAM_PIN_RESET   -1   // tied HIGH on most modules
-#define CAM_PIN_XCLK     0   // BOOT pin dual-use — safe after boot
-#define CAM_PIN_SIOD    26   // camera's own I2C SDA (separate from sensor bus)
-#define CAM_PIN_SIOC    27   // camera's own I2C SCL
-#define CAM_PIN_D7      35
-#define CAM_PIN_D6      34
-#define CAM_PIN_D5      39
-#define CAM_PIN_D4      36
-#define CAM_PIN_D3      21
-#define CAM_PIN_D2      19
-#define CAM_PIN_D1      18
-#define CAM_PIN_D0       5
-#define CAM_PIN_VSYNC   25
-#define CAM_PIN_HREF    23
-#define CAM_PIN_PCLK    22
 
 // ─── Sensor I2C addresses ─────────────────────────────────────────────────────
 #define MPU9250_ADDR    0x68   // AD0 pin → GND

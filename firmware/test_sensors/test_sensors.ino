@@ -72,11 +72,17 @@ void testGY906() {
     Serial.println("  FAIL — sensor not found. Check VCC=3V3, SDA=GPIO13, SCL=GPIO15\n");
     return;
   }
+  Serial.println("  Sensor found at 0x5A — waiting 500ms before reading...");
+  delay(500);
+
   for (int i = 0; i < 5; i++) {
     float obj = mlx.readObjectTempC();
     float amb = mlx.readAmbientTempC();
+    Serial.printf("  Raw read %d: Object=%.4f  Ambient=%.4f  (nan=%s/%s)\n",
+      i + 1, obj, amb, isnan(obj) ? "YES" : "no", isnan(amb) ? "YES" : "no");
     if (isnan(obj) || isnan(amb)) {
-      Serial.println("  FAIL — reading returned NaN\n");
+      Serial.println("  FAIL — NaN means sensor found but data is corrupt.");
+      Serial.println("  Likely cause: loose SDA or SCL wire, or bad solder joint.\n");
       return;
     }
     Serial.printf("  Reading %d: Object=%.1f°C  Ambient=%.1f°C\n", i + 1, obj, amb);
@@ -151,7 +157,7 @@ void setup() {
   Serial.println("==============================\n");
 
   pinMode(TOUCH_PIN, INPUT);
-  sensorWire.begin(SDA_PIN, SCL_PIN, 400000);
+  sensorWire.begin(SDA_PIN, SCL_PIN, 100000);  // 100 kHz — GY-906 sensitive at higher speeds
   delay(100);
 
   scanI2C();

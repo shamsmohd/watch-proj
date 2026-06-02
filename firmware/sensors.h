@@ -34,12 +34,21 @@ static float      beatAvg;
 bool sensorsInit(TwoWire &wire) {
     bool ok = true;
 
-    // MLX90614
-    if (!mlx.begin(MLX90614_ADDR, &wire)) {
-        Serial.println("[SENSOR] MLX90614 not found");
-        ok = false;
-    } else {
+    // MLX90614 — try up to 3 times with a short delay between attempts
+    bool mlxOk = false;
+    for (int attempt = 1; attempt <= 3; attempt++) {
+        delay(50);
+        if (mlx.begin(MLX90614_ADDR, &wire)) {
+            mlxOk = true;
+            break;
+        }
+        Serial.printf("[SENSOR] MLX90614 attempt %d failed\n", attempt);
+    }
+    if (mlxOk) {
         Serial.println("[SENSOR] MLX90614 OK");
+    } else {
+        Serial.println("[SENSOR] MLX90614 not found — check VCC=3V3, SDA=GPIO13, SCL=GPIO15");
+        ok = false;
     }
 
     // MPU-9250/6500
@@ -147,6 +156,11 @@ SensorData readSensors() {
 // Basic step counter from accelerometer magnitude peaks
 static float prevMag = 0;
 static int   stepCount = 0;
+
+void resetStepCount() {
+    stepCount = 0;
+    prevMag   = 0;
+}
 
 int updateStepCount() {
     if (mpu.accelUpdate() != 0) return stepCount;
