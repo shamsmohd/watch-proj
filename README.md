@@ -36,8 +36,8 @@ The system uses **two separate ESP32 boards**, each with its own job:
 
 | Board | Role | Notes |
 |-------|------|-------|
-| **ESP32 DevKit V1** (30-pin, CH340) | Health sensors + button | Runs the firmware in this repo |
-| **ESP32-CAM** (AI-Thinker) | Food camera | Triggered over a wire by the DevKit V1 (firmware TBD) |
+| **ESP32 DevKit V1** (30-pin, CH340) | Health sensors + button | Runs `firmware/watch_firmware/` |
+| **ESP32-CAM** (AI-Thinker) | Food camera | Runs `firmware/esp32_cam/`; triggered over a wire by the DevKit V1 |
 
 The DevKit V1 sleeps most of the time and wakes either on a **5-minute timer** or when the
 **button is pressed**, takes a reading, uploads it, then goes back to sleep — this keeps
@@ -131,8 +131,11 @@ The button also serves as a **wake source** — pressing it wakes the ESP32 from
 
 ## Firmware Architecture
 
-All firmware lives in `firmware/watch_firmware/`. The main sketch `watch_firmware.ino`
-includes a set of header modules (Arduino requires headers in the same folder as the `.ino`):
+There are **two independent sketches**, one per board.
+
+### Watch — `firmware/watch_firmware/`
+The main sketch `watch_firmware.ino` includes a set of header modules (Arduino requires
+headers in the same folder as the `.ino`):
 
 | File | Responsibility |
 |------|----------------|
@@ -141,6 +144,19 @@ includes a set of header modules (Arduino requires headers in the same folder as
 | **`sensors.h`** | Initializes & reads all three sensors. `readSensors()` does the 8-second HR/SpO2 capture; `updateStepCount()` / `resetStepCount()` handle steps. |
 | **`wifi_handler.h`** | `wifiConnect()`, `uploadHealthMetrics()` → Supabase REST, `uploadFoodScan()` → Supabase REST. NaN-safe JSON (skips invalid fields). |
 | **`provisioning.h`** | First-boot WiFi access point + web form to enter WiFi credentials and user UUID; saves to NVS flash. |
+
+### Food camera — `firmware/esp32_cam/`
+A separate sketch flashed to the **ESP32-CAM**. It stays awake watching the trigger pin,
+and on a pulse from the watch it photographs the food and runs it through the food API.
+
+| File | Responsibility |
+|------|----------------|
+| **`esp32_cam.ino`** | Entry point. Inits the OV2640 camera + WiFi, watches `TRIGGER_PIN` (GPIO13) for a rising edge, then captures → POSTs the JPEG to the food API → inserts the result into `food_scans`. |
+| **`config.h`** | AI-Thinker camera pin map, Supabase URL/key, food API URL, trigger + LED pins. |
+| **`provisioning.h`** | First-boot WiFi AP **`WatchCam-Setup`** + setup page; stores WiFi + UUID in its own NVS namespace (`watchcam`). Enter the **same UUID** used on the watch. |
+
+> The two boards share the trigger wire only: **DevKit GPIO16 → ESP32-CAM GPIO13**. A
+> "very long" button press on the watch pulses that line HIGH for ~500 ms.
 
 Standalone test sketches (run before flashing the main firmware):
 
@@ -199,6 +215,22 @@ The watch authenticates to Supabase using the **anon key** directly (no login se
 Row-Level-Security policies allow an anonymous insert as long as the `user_id` matches a
 real `auth.users` row.
 
+**Food scan path (very-long press):** the watch only pulses GPIO16 — it does *not* take
+the photo itself. The ESP32-CAM does the rest:
+
+```
+  Watch GPIO16 ──HIGH 500ms──► CAM GPIO13 (rising edge)
+        │
+        ▼
+   Flash + capture JPEG (OV2640)
+        │
+        ▼
+   POST multipart image → food_model API /predict
+        │  { detections, totals }
+        ▼
+   POST → Supabase /rest/v1/food_scans  (source = 'watch')
+```
+
 ---
 
 ## Database Schema
@@ -231,10 +263,15 @@ Written by the **Flutter app only** — daily nutrition goals and streaks
 (calories, carbs, protein, fat, each with a goal + `streak_days`). One row per user per day.
 
 ### `food_scans`
-Written by the **food_model API** (and the watch via that API). Stores food photo detection
-results: `detections` (JSON array of `{label, calories, protein, carbs, fat}`), plus
-`total_calories`, `protein_g`, `carbs_g`, `fat_g`. `image_path` points into the
-`food-images` Storage bucket.
+Written by the **ESP32-CAM** (and the Flutter app via the food_model API). Stores food
+photo detection results: `detections` (JSON array of `{label, calories, protein, carbs,
+fat}`), plus `total_calories`, `protein_g`, `carbs_g`, `fat_g`, and `source='watch'`.
+
+> **Column-name caveat:** the ESP32-CAM inserts the column names defined in
+> `supabase_schema.sql` (`total_calories`, `protein_g`, `carbs_g`, `fat_g`). The
+> `food_model/server.py` `/scan` endpoint uses slightly different names
+> (`total_protein_g`, `total_carbs_g`, `image_url`, `status`). If a CAM insert returns
+> `400 column not found`, align the column names between the firmware and the live table.
 
 ### Realtime
 Live updates to the Flutter app and dashboard require enabling Realtime (run once in the
@@ -249,23 +286,29 @@ alter publication supabase_realtime add table public.daily_activity;
 
 ## First-Time Setup (Provisioning)
 
-WiFi credentials and the user UUID are **not** hardcoded — they're stored in the ESP32's
-NVS flash after a one-time setup:
+WiFi credentials and the user UUID are **not** hardcoded — each board stores them in its
+own NVS flash after a one-time setup. **Both boards** are provisioned the same way:
 
-1. On first boot (or after a config reset), the watch creates a WiFi hotspot
-   **`Watch-Setup`** (password: `watchsetup`).
+| Board | Hotspot name | Password |
+|-------|--------------|----------|
+| Watch (DevKit V1) | `Watch-Setup` | `watchsetup` |
+| Food camera (ESP32-CAM) | `WatchCam-Setup` | `watchsetup` |
+
+1. On first boot (or after a config reset), the board creates its WiFi hotspot.
 2. Connect your phone/laptop to that hotspot and open **`http://192.168.4.1`**.
 3. Enter your **WiFi SSID + password** (⚠️ must be a **2.4 GHz** network — ESP32 can't do 5 GHz)
-   and your **Supabase user UUID**.
-4. The watch saves them to flash and restarts into normal operation.
+   and your **Supabase user UUID** — use the **same UUID on both boards**.
+4. The board saves them to flash and restarts into normal operation.
 
-To re-provision: **double-press** the button, or hold it during power-on for 5 seconds.
+To re-provision the **watch**: double-press the button, or hold it during power-on for 5 s.
+To re-provision the **camera**: erase flash (Arduino IDE → Tools, or `esptool erase_flash`)
+and re-upload.
 
 ---
 
 ## Building & Flashing
 
-**Arduino IDE settings:**
+**Watch — ESP32 DevKit V1** (`firmware/watch_firmware/watch_firmware.ino`):
 
 | Setting | Value |
 |---------|-------|
@@ -275,11 +318,22 @@ To re-provision: **double-press** the button, or hold it during power-on for 5 s
 | Flash Mode | `DIO` |
 | Port | e.g. `/dev/cu.usbserial-599D0150011` |
 
+**Food camera — ESP32-CAM** (`firmware/esp32_cam/esp32_cam.ino`):
+
+| Setting | Value |
+|---------|-------|
+| Board | `AI Thinker ESP32-CAM` |
+| Partition Scheme | `Huge APP (3MB No OTA)` |
+| PSRAM | `Enabled` |
+
+> The ESP32-CAM has no USB port — flash it via an FTDI/USB-TTL adapter (TX→U0R, RX→U0T,
+> 5V, GND) with **GPIO0 wired to GND** during upload, then remove that jumper and reset.
+
 **Steps:**
-1. Open `firmware/watch_firmware/watch_firmware.ino` in the Arduino IDE.
+1. Open the sketch for the board you're flashing in the Arduino IDE.
 2. Select the settings above.
 3. Click **Upload**. When the console shows `Connecting......`, **hold the BOOT button**
-   on the ESP32 until it starts flashing.
+   (DevKit V1) — the ESP32-CAM uses the GPIO0→GND jumper instead.
 4. Open the **Serial Monitor** at `115200` baud to watch the logs.
 
 ---
@@ -311,3 +365,7 @@ These come bundled with the ESP32 Arduino core (no install needed):
 | `POST → 401/403, permission denied` | RLS policy issue — ensure the anon-insert policies from `supabase_schema.sql` exist. |
 | Clang errors in editor (`Wire.h not found`, `Unknown type 'byte'`) | **False positives** from the editor's C++ analyzer — Arduino IDE compiles fine. Ignore them. |
 | Upload fails / `Connecting......` hangs | Hold the **BOOT** button during upload; ensure speed is `115200` and flash mode `DIO`. |
+| CAM: `Camera init failed 0x...` | Bad wiring or no PSRAM — confirm board is `AI Thinker ESP32-CAM` with **PSRAM enabled**, and a stable **5V** supply. |
+| CAM: `/predict` slow or times out | The food API is on Render's free tier and cold-starts (~30 s). Timeout is set to 60 s; just retry. |
+| CAM: `food_scans → 400` | Column-name mismatch — see the *Column-name caveat* under [food_scans](#food_scans). |
+| CAM never triggers | Check the **GPIO16 (DevKit) → GPIO13 (CAM)** wire and a **shared GND** between both boards. |
