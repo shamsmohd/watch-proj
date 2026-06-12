@@ -124,7 +124,7 @@ GND    → GND
 | 36 | Camera D4 (input-only) |
 | 39 | Camera D5 (input-only) |
 
-**Free GPIOs:** 1(TX), 3(RX), 4, 14, 16, 17, 33
+**Free GPIOs:** 1(TX), 3(RX), 4, 16, 17, 33
 
 ---
 

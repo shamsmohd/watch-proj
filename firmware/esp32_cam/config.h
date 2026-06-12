@@ -14,7 +14,7 @@
 // POST multipart field "image" → returns { detections:[...], totals:{...} }
 #define FOOD_API_URL     "https://ai-api-9005.onrender.com/predict"
 
-// ─── Trigger input from the watch (DevKit V1 GPIO16 → CAM GPIO13) ────────────
+// ─── Trigger input from the watch (DevKit V1 GPIO17 → CAM GPIO13) ────────────
 // DevKit pulses this HIGH for ~500 ms on a "very long" press.
 #define TRIGGER_PIN  13
 

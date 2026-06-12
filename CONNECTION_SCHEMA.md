@@ -30,8 +30,8 @@
             ─┤ GPIO0              GPIO14├─
             ─┤ GPIO0              GPIO14├─
             ─┤ GPIO4 ◄── BTN     GPIO27├─
-            ─┤ GPIO16 ► CAM-TRIG GPIO26├─
-            ─┤ GPIO17             GPIO25├─
+            ─┤ GPIO14 ► CAM-TRIG GPIO26├─
+            ─┤ GPIO14             GPIO25├─
             ─┤ GPIO5              GPIO33├─
             ─┤ GPIO18             GPIO32├─
             ─┤ GPIO19             GPIO35├─
@@ -46,7 +46,7 @@
   ├── GPIO13 → SDA  (shared by MPU-9250, GY-906, MAX30102)
   ├── GPIO15 → SCL  (shared by MPU-9250, GY-906, MAX30102)
   ├── GPIO4  → Push button (other leg to GND)
-  ├── GPIO16 → Camera trigger wire → ESP32-CAM GPIO13
+  ├── GPIO14 → Camera trigger wire → ESP32-CAM GPIO13
   ├── 3V3    → all sensor VCC via breadboard (+) rail
   ├── GND    → all sensor GND via breadboard (−) rail
   └── GPIO2  → onboard LED (status indicator, no wiring needed)
@@ -180,6 +180,6 @@ Powers up, connects to WiFi, captures food photos independently.
   [ ] All 3 sensor SDA wires on the same breadboard row as GPIO13
   [ ] All 3 sensor SCL wires on the same breadboard row as GPIO15
   [ ] Button: one leg on GPIO4, other leg on GND rail
-  [ ] Trigger wire: DevKit V1 GPIO16 → ESP32-CAM GPIO13
+  [ ] Trigger wire: DevKit V1 GPIO14 → ESP32-CAM GPIO13
   [ ] Common GND between DevKit V1 and ESP32-CAM
   [ ] ESP32-CAM on its own 5V supply

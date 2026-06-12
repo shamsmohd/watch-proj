@@ -20,8 +20,8 @@
 #define BTN_VERY_LONG_MS  3000    // hold ≥ 3 s   → very long press (camera)
 #define BTN_DOUBLE_GAP_MS  400    // max gap between two short presses for double
 
-// ─── Camera trigger wire (DevKit V1 GPIO16 → ESP32-CAM GPIO13) ───────────────
-#define CAM_TRIGGER_PIN     16    // pull HIGH 500 ms to signal ESP32-CAM
+// ─── Camera trigger wire (DevKit V1 GPIO14 → ESP32-CAM GPIO13) ───────────────
+#define CAM_TRIGGER_PIN     14    // pull HIGH 500 ms to signal ESP32-CAM
 
 // ─── Status LED ───────────────────────────────────────────────────────────────
 #define LED_PIN          2   // built-in LED on most ESP32 DevKit V1 boards

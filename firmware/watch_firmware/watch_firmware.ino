@@ -142,7 +142,7 @@ void doStepReset() {
 }
 
 // ─── Signal ESP32-CAM to take a food photo ───────────────────────────────────
-// Wire: DevKit V1 GPIO16 → ESP32-CAM GPIO13
+// Wire: DevKit V1 GPIO14 → ESP32-CAM GPIO13
 void doCameraSignal() {
     Serial.println("[MAIN] Signalling ESP32-CAM...");
     digitalWrite(CAM_TRIGGER_PIN, HIGH);
